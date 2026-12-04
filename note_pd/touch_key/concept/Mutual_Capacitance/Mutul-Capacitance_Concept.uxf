@@ -632,15 +632,15 @@ halign=center</panel_attributes>
   <element>
     <id>Relation</id>
     <coordinates>
-      <x>240</x>
-      <y>510</y>
-      <w>105</w>
-      <h>105</h>
+      <x>255</x>
+      <y>435</y>
+      <w>120</w>
+      <h>165</h>
     </coordinates>
     <panel_attributes>lt=&lt;..
 bg=MAGENTA
 fg=MAGENTA</panel_attributes>
-    <additional_attributes>10.0;50.0;50.0;40.0;50.0;20.0;20.0;10.0</additional_attributes>
+    <additional_attributes>10.0;90.0;40.0;80.0;60.0;10.0;20.0;10.0;10.0;60.0</additional_attributes>
   </element>
   <element>
     <id>Relation</id>
