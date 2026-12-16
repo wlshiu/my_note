@@ -9,6 +9,14 @@ Mutual Capacitance
 Mutul-Capacitance 是從 Tx 發射電壓脈衝, 由 Rx 感應(電容)產生電荷 (粉紅 Q)
 + 未觸摸時(基準狀態),電力線(**粉紅 Q**)會穿過絕緣層,穩定地耦合到 Rx 上;
     此時 Rx 接收到的電荷量是固定的,系統會把這個數值記錄為**基準互電容值 Cm**
+
+    - 多個 Tx PINs, 除了提供 PCB 走線的彈性外, 還可用來創造更多的 virtual-keys
+        > + `Tx= 3, Rx= 4, virtual-keys = 3*4 = 12`
+        > + `Tx= 4, Rx= 4, virtual-keys = 4*4 = 16`
+
+        1. 同一個時間, **只能有一個 Tx Pin 發射載波**, 並由多個 Rx PINs 接收
+            > 不同 Tx Pin 代表不同的 Rx-ID base
+
 + 手指碰觸時(**電場被分流**),人體是導體且相對於電路具有龐大的對地電容;
     當手指貼近上層玻璃表面時,手指就變成了一個額外的接地點.
     原本從 Tx 射向 Rx 的邊緣電力線(Fringing Electric Field),有一大部分會被手指**攔截**(**橘色 Q**)並導向人體接地
@@ -31,6 +39,8 @@ Mutul-Capacitance 在理想條件下,電場被完美分流;
 > Rx 電壓因某個原因有波動,相當於有 carrier 輸入,此時手指接觸就產生自容效應
 
 主要有幾個直接原因:
+
+![Self-Capacitance_Effect](Self-Capacitance_Effect.jpg)
 
 + 人體本身**並非完美接地** (人體阻抗與浮地效應)
     > 在基礎理論中,我們常把手指當成直接連到完美大地(0Ω 接地),所以手指吸走的電荷會 `100% 排向大地`,不會影響 Rx
@@ -141,6 +151,16 @@ _______       /            \    _______
 
 同時使用 Self and Mutual Capacitance 來偵測 **濕手操作(水滴干擾)**與**浮動接地(Floating Ground)**
 
+
+| 物理情境              | 互電容訊號 (Mutual Delta)   | 自電容訊號 (Self Delta)  | 混合演算法最終判定
+| :-                   | :-                         | :-                      | :-
+| 正常指尖觸控          | 明顯正值(電容變小)          | 強烈正值(對地電容變大)    | 有效觸控(正常報點)
+| 螢幕水滴 / 汗水       | 明顯負值(電容橋接變大)       | 極微弱或無變化(水未接地)  | 水滴干擾(直接過濾無視)
+| 平放絕緣木桌(浮地單指) | 微弱正值或伴隨負溝          | 明顯正值(直接耦合)       | 啟動浮地補償模式(輔助報點)
+| 懸空靠近 / 薄手套     | 幾乎無變化(邊緣電場未截斷)   | 偵測到微弱正值(近接感應)  | 進入懸停預判或手套高靈敏模式
+
+
+
 + 水滴干擾 (Water Rejection / 濕手觸控)
 
     - 真手指按壓(接地導體):
@@ -166,6 +186,69 @@ _______       /            \    _______
         1. 晶片先透過`互電容負值比例`與`整體基線偏移`,偵測出目前 Touch-Pad 處於**浮地狀態**
         2. F/w 隨即調降互電容的觸發門檻,並提高自電容數據的權重。
         3. 演算法利用**自電容精準的 X/Y 軸投影位置**,去驗證並輔助**微弱的互電容座標**,確保 Touch-Pad 放在絕緣體上,單指操作或戴著薄手套滑動時,依然正確
+
+
+## Active Shield
+
+
+為避免閒置的 channels 產生感應, 將 touch-channels 都保持在**等頻率(同步)**與**等電位**
+> Unity-gain buffer(OPA) to keep channel voltages
+
+### Self-Capacitance
+
+將所有閒置的 touch-channels 都跟隨 active-channel 同步相位震盪(發出等相位 carrier),
+避免 PCB 走線經過高負載元件時,造成不預期的電容感應而回灌 active-channel,進而干擾訊號
+
+### Mutual-Capacitance
+
+```
+           P1             P2
+       +--------+      +-------+
+    ___|________|______|_______|________ Tx_1
+       |     |  |      |     | |
+       |  |  |  |      |  |  | |
+       |  |  |  |      |  |  | |
+       +--|-----+      +--|----+
+          |               |
+          |  P3           |  P4
+       +--|-----+      +--|-----+
+    ___|_ | ____|______|_ | ____|_______ Tx_2
+       |  |   | |      |  |  |  |
+       |  |   | |      |  |  |  |
+       |  |   | |      |  |  |  |
+       +--|-----+      +--|-----+
+          |               |
+          |               |
+        Rx_1            Rx_2
+
+```
+
+多個觸點(Px) 會串接在同一個 Rx Pin (e.g. P1/P3 link to Rx_1),
+同一個時間, **只能有一個 Tx Pin 發射載波**, 並由多個 Rx channels 接收
+
++ **所有 Tx** 維持同步相位震盪(發出等相位 carrier)
+    - 當 Tx_1 是 active (Tx_2 閒置) 時, **Tx 之間會產生感應 (Crosstalk)**, P3 就可能產生不預期的感應電容,進而造成干擾
+      > Tx_1/Tx_2 維持等相位震盪,來避免此干擾
+
++ 單組 AFE 且 Rx 之間也依 time-slot 個別偵測
+    - 若閒置的 Rx Pin 處於 Floating 狀態,就會像天線一樣把 Tx 訊號耦合並轉傳給相鄰的接收 Rx
+        > 閒置的 Rx channels 內部必須切換到 GND or Vref
+
++ 支援多組 AFEs (link to RXs)
+    > 當有多組 AFEs 時, 表示同一時間有多個 Rx PINs 是 active,此時 **Rx 之間也會產生感應(Crosstalk)**
+
+    - 當 Rx 之間,因 PCB 走線長度差異過大(等效附載差異大),相鄰兩條 Rx 之間,就可能會出現微小的瞬間電壓差(訊號震盪)進而產生 RXs Crosstalk
+    - 若 AFEs 中的 OPA 頻寬不足, 反應速度跟不上 Tx Carrier 頻率時, Carrier 的 signal-edge (Rising/Falling),
+        可能會讓 OPA 產生短暫的 Overshoot 或 Undershoot, 進而產生 RXs Crosstalk
+    - Rx channels 與 AFEs 組數不匹配時, 閒置的 Rx channels 內部也必須切換到 GND or Vref
+
+
+
+
+
+
+
+
 
 
 
