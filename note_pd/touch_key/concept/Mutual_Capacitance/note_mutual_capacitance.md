@@ -194,6 +194,9 @@ _______       /            \    _______
 為避免閒置的 channels 產生感應, 將 touch-channels 都保持在**等頻率(同步)**與**等電位**
 > Unity-gain buffer(OPA) to keep channel voltages
 
++ Sensor Pattern (PCB layer)
+    > 一般 **Tx 走線會把 Rx 包裹起來**, 藉由 Tx 走線來達到 Rx 之間的屏蔽效應(Rx 感應造成的電磁波,遠弱於 Tx Carrier)
+
 ### Self-Capacitance
 
 將所有閒置的 touch-channels 都跟隨 active-channel 同步相位震盪(發出等相位 carrier),
